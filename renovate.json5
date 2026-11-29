@@ -23,4 +23,12 @@
       packageNameTemplate: "https://github.com/{{depName}}",
     },
   ],
+  packageRules: [
+    {
+      description: "Batch Reims commits weekly since each image build takes 16–27 minutes",
+      matchDatasources: ["git-refs"],
+      matchPackageNames: ["https://github.com/steelbrain/reims-vgpu"],
+      schedule: ["* * * * 1"],
+    },
+  ],
 }
