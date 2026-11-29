@@ -7,11 +7,12 @@ set -euo pipefail
 export PATH="/usr/lib/reims/bin:$PATH"
 manager=
 started=
+stop_timeout=110
 # shellcheck disable=SC2329 # Invoked by the signal and exit traps below.
 stop() {
     trap '' TERM INT
     if [ -n "$started" ]; then
-        reims-ctl stop --timeout 110 mac || true
+        reims-ctl stop --timeout "$stop_timeout" mac || true
         started=
     fi
     [ -z "$manager" ] || kill "$manager" 2>/dev/null || true
@@ -34,7 +35,7 @@ if [ ! -s "$REIMS_CTL_DATA_DIR/vms/mac/vm.toml" ]; then
 fi
 reims-ctl set --audio-backend pipewire --borderless --cpus "$CPU_CORES" \
     --extra-args '-global ICH9-LPC.disable_s3=1 -global ICH9-LPC.disable_s4=1' \
-    --logs --memory "$RAM_SIZE" --stop-timeout 110 mac
+    --logs --memory "$RAM_SIZE" --stop-timeout "$stop_timeout" mac
 reims-ctl start mac
 started=1
 pid=$(cat "$REIMS_CTL_DATA_DIR/vms/mac/qemu.pid")
