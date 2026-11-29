@@ -22,9 +22,6 @@ class MatrixTests(unittest.TestCase):
                 ".mise.toml",
                 "renovate.json5",
                 "tests/test_image.py",
-                "atvloadly/README.md",
-                "macos/README.md",
-                "macos/verify-stream.sh",
             ]
         )
         self.assertFalse(result["required"])
@@ -44,8 +41,8 @@ class MatrixTests(unittest.TestCase):
                     {"amd64", "arm64"},
                 )
 
-    def test_dockerignore_allowlist_selects_build_inputs(self):
-        for path in ["macos/.dockerignore", "macos/start.sh", "atvloadly/patches/x"]:
+    def test_recipe_changes_select_images_independently_of_dockerignore(self):
+        for path in ["macos/.dockerignore", "macos/README.md", "atvloadly/patches/x"]:
             with self.subTest(path=path):
                 self.assertTrue(matrix(changed_files=[path])["required"])
 
@@ -120,6 +117,12 @@ class PublicationBaselineTests(unittest.TestCase):
         (self.root / "trcc" / "Dockerfile").write_text("Changed runtime")
         self.commit()
         (self.root / "README.md").write_text("Later metadata")
+        self.commit()
+        result = matrix(changed_files=changes_since(self.base))
+        self.assertEqual([recipe["image"] for recipe in result["include"]], ["trcc"])
+
+    def test_recipe_path_with_non_ascii_name_selects_the_image(self):
+        (self.root / "trcc" / "façade").touch()
         self.commit()
         result = matrix(changed_files=changes_since(self.base))
         self.assertEqual([recipe["image"] for recipe in result["include"]], ["trcc"])
