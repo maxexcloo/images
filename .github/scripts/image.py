@@ -4,13 +4,10 @@ import argparse
 import json
 import re
 import subprocess
-from fnmatch import fnmatch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE = re.compile(r"v?\d+\.\d+\.\d+(?:[-+].*)?")
-# Docker always sends these, and the pin selects the upstream source.
-BUILD_FILES = {".dockerignore", "Dockerfile", "source.json"}
 
 
 def images():
@@ -28,27 +25,6 @@ def source(name):
     return data
 
 
-def build_input(path):
-    name, _, relative = path.partition("/")
-    ignore = ROOT / name / ".dockerignore"
-    if relative in BUILD_FILES or not ignore.exists():
-        return True
-    # The last matching .dockerignore pattern decides, as in Docker.
-    included = True
-    for pattern in ignore.read_text().split():
-        target = pattern.lstrip("!").rstrip("/")
-        if fnmatch(relative, target) or relative.startswith(f"{target}/"):
-            included = pattern.startswith("!")
-    return included
-
-
-def affected_images(names, changed_files):
-    # Changes outside image build contexts validate configuration without rebuilding.
-    return {path.split("/", 1)[0] for path in changed_files if build_input(path)} & set(
-        names
-    )
-
-
 def matrix(image="all", changed_files=None):
     catalogue = {name: dict(image=name, **source(name)) for name in images()}
     for recipe in catalogue.values():
@@ -57,7 +33,7 @@ def matrix(image="all", changed_files=None):
         )
     selected = set(catalogue) if image == "all" else {image}
     if changed_files is not None:
-        selected &= affected_images(catalogue, changed_files)
+        selected &= {path.partition("/")[0] for path in changed_files}
     recipes = [catalogue[name] for name in sorted(selected)]
     return {
         "required": bool(recipes),
@@ -95,10 +71,10 @@ def changes_since(revision):
     ):
         return []
     return subprocess.check_output(
-        ["git", "diff", "--name-only", "--no-renames", revision, "HEAD"],
+        ["git", "diff", "--name-only", "--no-renames", "-z", revision, "HEAD"],
         cwd=ROOT,
         text=True,
-    ).splitlines()
+    ).split("\0")
 
 
 def main():

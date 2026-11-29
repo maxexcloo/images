@@ -151,10 +151,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
       - name: Publish Multi-Architecture Manifest
+        shell: bash
         env:
           ARCHITECTURES: ${{ join(matrix.recipe.architectures, ' ') }}
           BUILD_NUMBER: ${{ github.run_number }}
           BUILD_REVISION: ${{ github.sha }}
+          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_NAME: ghcr.io/maxexcloo/${{ matrix.recipe.image }}
           UPSTREAM_VERSION: ${{ matrix.recipe.version }}
         run: |
@@ -164,19 +166,28 @@ jobs:
             set -- "$@" "$IMAGE_NAME@$digest"
           done
           tags=(--tag "$IMAGE_NAME:latest")
-          pins=("$IMAGE_NAME:sha-$BUILD_REVISION")
+          pins=("sha-$BUILD_REVISION")
           if [ -n "$UPSTREAM_VERSION" ]; then
-            pins+=("$IMAGE_NAME:$UPSTREAM_VERSION-$BUILD_NUMBER")
+            pins+=("$UPSTREAM_VERSION-$BUILD_NUMBER")
           fi
+          registry=${IMAGE_NAME%%/*}
+          repository=${IMAGE_NAME#*/}
+          registry_token=$(curl --silent --show-error --fail --get \
+            --variable '%GITHUB_ACTOR' --variable '%GHCR_PASSWORD' \
+            --expand-user '{{GITHUB_ACTOR}}:{{GHCR_PASSWORD}}' \
+            --data-urlencode "scope=repository:$repository:pull" \
+            "https://$registry/token" | jq -er '.token | select(length > 0)')
           for tag in "${pins[@]}"; do
-            if error=$(docker buildx imagetools inspect --raw "$tag" 2>&1 >/dev/null); then
-              continue
-            fi
-            if [[ "$error" != "ERROR: $tag: not found" ]]; then
-              printf '%s\n' "$error" >&2
-              exit 1
-            fi
-            tags+=(--tag "$tag")
+            status=$(printf 'Authorization: Bearer %s\n' "$registry_token" |
+              curl --head --silent --show-error --header @- \
+                --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+                --output /dev/null --write-out '%{http_code}' \
+                "https://$registry/v2/$repository/manifests/$tag")
+            case "$status" in
+              200) ;;
+              404) tags+=(--tag "$IMAGE_NAME:$tag") ;;
+              *) printf 'Could not inspect %s:%s (HTTP %s)\n' "$IMAGE_NAME" "$tag" "$status" >&2; exit 1 ;;
+            esac
           done
           docker buildx imagetools create "${tags[@]}" "$@"
           docker buildx imagetools inspect "$IMAGE_NAME:latest"
