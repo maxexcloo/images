@@ -3,8 +3,6 @@ ARG SELKIES_IMAGE=ghcr.io/selkies-project/selkies/base:2.2.1-debiantrixie
 FROM ${SELKIES_IMAGE} AS build
 USER 0
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-ARG UPSTREAM_REPOSITORY
-ARG UPSTREAM_REVISION
 ENV CARGO_INSTALL_ROOT=/out/usr/lib/reims \
     CARGO_PROFILE_RELEASE_DEBUG=0 \
     DEBIAN_FRONTEND=noninteractive
@@ -18,13 +16,9 @@ RUN apt-get update -o APT::Update::Error-Mode=any \
         libxrandr-dev libxss-dev libxtst-dev lld ninja-build pkg-config python3 \
         python3-venv zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
-# The upstream installer needs Git metadata to fetch its vendor/qemu submodule.
-RUN <<'BUILD'
+# The installer fetches vendor/qemu without its nested submodules.
+RUN --mount=type=bind,from=upstream,target=/src/reims,rw <<'BUILD'
 set -euo pipefail
-git init /src/reims
-git -C /src/reims remote add origin "https://github.com/$UPSTREAM_REPOSITORY.git"
-git -C /src/reims fetch --depth=1 origin "$UPSTREAM_REVISION"
-git -C /src/reims checkout --detach FETCH_HEAD
 bash /src/reims/scripts/install-ctl.sh --yes
 cp -a "$HOME/.local/share/reims-ctl/qemu/current/." /out/usr/lib/reims/qemu
 mkdir -p /out/usr/share/licenses/reims
@@ -32,7 +26,7 @@ cp /src/reims/LICENSE /out/usr/share/licenses/reims/LICENSE
 cp -a /src/reims/LICENSES /out/usr/share/licenses/reims/
 cp /src/reims/vendor/qemu/COPYING /out/usr/share/licenses/reims/QEMU-COPYING
 cp /src/reims/vendor/qemu/COPYING.LIB /out/usr/share/licenses/reims/QEMU-COPYING.LIB
-rm -rf /src/reims "$HOME/.cache/reims-ctl" "$HOME/.cargo" "$HOME/.rustup" \
+rm -rf "$HOME/.cache/reims-ctl" "$HOME/.cargo" "$HOME/.rustup" \
     "$HOME/.local/share/reims-ctl" "$HOME/.config/reims-ctl"
 BUILD
 # Resolve canonical paths: this distribution records merged-/usr library paths.
@@ -56,7 +50,8 @@ COPY --chmod=755 health.sh run-vm.sh /usr/local/lib/macos/
 RUN /usr/lib/reims/bin/reims-ctl --version \
     && /usr/lib/reims/bin/reims-util --version \
     && /usr/lib/reims/qemu/bin/qemu-system-x86_64 -device apple-gfx-pci,help >/dev/null \
-    && ! ldd /usr/lib/reims/bin/reims-* /usr/lib/reims/qemu/bin/qemu-* | grep 'not found' \
+    && linked_libraries=$(ldd /usr/lib/reims/bin/reims-* /usr/lib/reims/qemu/bin/qemu-*) \
+    && ! grep -F 'not found' <<< "$linked_libraries" \
     && for script in /usr/local/bin/start-macos /usr/local/lib/macos/*.sh; do bash -n "$script" || exit; done
 ENV CPU_CORES=4 \
     DISK_SIZE=64G \

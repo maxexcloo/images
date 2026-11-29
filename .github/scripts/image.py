@@ -17,6 +17,11 @@ def images():
 def source(name):
     data = json.loads((ROOT / name / "source.json").read_text())
     data.setdefault("architectures", ["amd64", "arm64"])
+    upstream = f"https://github.com/{data['repository']}.git"
+    if git_query := data.pop("gitQuery", None):
+        data["context"] = f"{upstream}?ref={data['revision']}&{git_query}"
+    else:
+        data["context"] = f"{upstream}#{data['revision']}"
     return data
 
 
@@ -103,12 +108,8 @@ def main():
                 "build",
                 "--build-arg",
                 f"UPSTREAM_REFERENCE={data['reference']}",
-                "--build-arg",
-                f"UPSTREAM_REPOSITORY={data['repository']}",
-                "--build-arg",
-                f"UPSTREAM_REVISION={data['revision']}",
                 "--build-context",
-                f"upstream=https://github.com/{data['repository']}.git#{data['revision']}",
+                f"upstream={data['context']}",
                 "--load",
                 "--tag",
                 f"images-{name}:test",
