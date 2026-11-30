@@ -111,6 +111,8 @@ def main():
                 "--build-context",
                 f"upstream={data['context']}",
                 "--load",
+                "--platform",
+                platform,
                 "--tag",
                 f"images-{name}:test",
                 name,
