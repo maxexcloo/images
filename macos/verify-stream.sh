@@ -2,7 +2,7 @@
 # Manual check inside the running VM container; Recovery must also be inspected.
 set -euo pipefail
 
-kill -0 "$(cat "$REIMS_CTL_DATA_DIR/vms/mac/qemu.pid")"
+/usr/local/lib/macos/vm-running.sh
 python3 - <<'PY'
 import asyncio
 import base64

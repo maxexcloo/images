@@ -38,7 +38,6 @@ reims-ctl set --audio-backend pipewire --borderless --cpus "$CPU_CORES" \
     --logs --memory "$RAM_SIZE" --stop-timeout "$stop_timeout" mac
 reims-ctl start mac
 started=1
-pid=$(cat "$REIMS_CTL_DATA_DIR/vms/mac/qemu.pid")
-while kill -0 "$pid" 2>/dev/null; do sleep 1; done
+while /usr/local/lib/macos/vm-running.sh; do sleep 1; done
 printf 'macOS: QEMU exited; check the VM logs in %s.\n' "$REIMS_CTL_DATA_DIR/vms/mac/logs" >&2
 exit 1
