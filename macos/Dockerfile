@@ -46,7 +46,7 @@ RUN apt-get update -o APT::Update::Error-Mode=any \
     && rm -rf /var/lib/apt/lists/* /tmp/runtime-packages
 COPY --from=build /out/usr/ /usr/
 COPY --chmod=755 start.sh /usr/local/bin/start-macos
-COPY --chmod=755 health.sh run-vm.sh /usr/local/lib/macos/
+COPY --chmod=755 health.sh run-vm.sh vm-running.sh /usr/local/lib/macos/
 RUN /usr/lib/reims/bin/reims-ctl --version \
     && /usr/lib/reims/bin/reims-util --version \
     && /usr/lib/reims/qemu/bin/qemu-system-x86_64 -device apple-gfx-pci,help >/dev/null \

@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pidfile="$REIMS_CTL_DATA_DIR/vms/mac/qemu.pid"
-[ -s "$pidfile" ]
-kill -0 "$(cat "$pidfile")"
+/usr/local/lib/macos/vm-running.sh
 scheme=https
 [ "$SELKIES_ENABLE_HTTPS" != false ] || scheme=http
 curl --fail --insecure --max-time 3 --silent "$scheme://127.0.0.1:$SELKIES_PORT/api/health" >/dev/null
