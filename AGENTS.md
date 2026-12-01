@@ -7,6 +7,7 @@
 - Prefer suitable upstream container images over custom builds.
 - Use upstream dependencies when the image works. Add local patches or dependency overrides only to fix demonstrated functional issues, not solely to address vulnerability scan findings.
 - Keep existing GHCR package names.
+- Add or remove a recipe's `README.md` image row with the recipe.
 - Keep `renovate.json5` managers generic: they discover every recipe's `source.json` pins.
 
 ## Verification
