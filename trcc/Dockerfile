@@ -13,21 +13,22 @@ RUN apt-get update -o APT::Update::Error-Mode=any \
 
 FROM base AS build
 COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 RUN apt-get update -o APT::Update::Error-Mode=any \
     && apt-get install --no-install-recommends -y \
         build-essential libudev-dev libusb-1.0-0-dev pkg-config \
     && rm -rf /var/lib/apt/lists/*
-WORKDIR /source
-COPY --from=upstream / /source/
-RUN uv pip install --system '.[dev]' \
-    && pytest -q -o addopts= tests/test_led_segment.py tests/test_led_send.py tests/test_led_settings_commands.py tests/test_settings_schema_migration.py \
-    && uv venv /opt/venv \
-    && uv pip install --python /opt/venv/bin/python .
+WORKDIR /app
+COPY --from=upstream / /app/
+RUN uv sync --extra dev --no-editable \
+    && .venv/bin/pytest -q -o addopts= tests/test_led_segment.py tests/test_led_send.py tests/test_led_settings_commands.py tests/test_settings_schema_migration.py \
+    && uv sync --locked --no-dev --no-editable
 
 FROM base AS runtime
 ENV HOME=/data \
-    PATH=/opt/venv/bin:$PATH
-COPY --from=build /opt/venv /opt/venv
+    PATH=/app/.venv/bin:$PATH
+COPY --from=build /app/.venv /app/.venv
 WORKDIR /data
 ENTRYPOINT ["trcc"]
 CMD ["daemon"]
