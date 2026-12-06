@@ -3,7 +3,6 @@ FROM ghcr.io/astral-sh/uv:0.13 AS uv
 FROM python:3.15.2-slim-trixie AS base
 
 FROM base AS build
-
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
@@ -14,7 +13,6 @@ RUN uv sync --extra dev --no-editable \
     && uv sync --locked --no-dev --no-editable
 
 FROM base AS runtime
-
 ENV BETTERBENCH_HOME=/data \
     BETTERBENCH_NO_UPDATE_CHECK=1 \
     PATH=/app/.venv/bin:$PATH \
@@ -23,7 +21,6 @@ ENV BETTERBENCH_HOME=/data \
 COPY --from=build /app/.venv /app/.venv
 RUN useradd --no-create-home --uid 1000 betterbench \
     && mkdir /data && chown betterbench:betterbench /data
-
 USER betterbench
 WORKDIR /data
 ENTRYPOINT ["betterbench"]
