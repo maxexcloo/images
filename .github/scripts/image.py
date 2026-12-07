@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE = re.compile(r"v?\d+\.\d+\.\d+(?:[-+].*)?")
+RELEASE = re.compile(r"v?\d+(?:\.\d+)+(?:[-+].*)?")
 
 
 def images():
