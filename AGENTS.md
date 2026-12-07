@@ -10,6 +10,7 @@
 - Add or remove a recipe's `README.md` image row with the recipe.
 - Keep `renovate.json5` managers generic: they discover every recipe's `source.json` pins.
 - Set OCI labels in the workflow rather than through `docker/metadata-action`, which would give upstream applications this repository's licence, title and description.
+- Keep CI rebuilding only changed recipes rather than every image, since the macOS build takes 16–27 minutes.
 
 ## Verification
 
