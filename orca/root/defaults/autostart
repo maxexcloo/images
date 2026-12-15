@@ -1,0 +1,2 @@
+# Chromium's setuid sandbox cannot start under no_new_privs, which Kubernetes sets.
+/opt/Orca/orca-ide --no-sandbox
