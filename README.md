@@ -11,6 +11,7 @@ applications and published under `ghcr.io/maxexcloo`.
 | BetterBench | [GGZ14/BetterBench](https://github.com/GGZ14/BetterBench)                                   | Non-root CLI; mount writable results at `/data`                                                                                       |
 | LaraPaper   | [usetrmnl/larapaper](https://github.com/usetrmnl/larapaper)                                 | Upstream runtime on port 8080; set `TRMNL_FIRMWARE_CATALOGUE_URL` to a custom firmware catalogue                                      |
 | macOS       | [steelbrain/reims-vgpu](https://github.com/steelbrain/reims-vgpu)                           | AMD64 KVM VM with native Reims graphics and Selkies HTTPS streaming on port 8080; persist `/storage`                                  |
+| Orca        | [stablyai/orca](https://github.com/stablyai/orca)                                           | Selkies desktop streaming on port 3000 without its own authentication, so front it with an authenticating proxy; persist `/config`    |
 | TRCC        | [Lexonight1/thermalright-trcc-linux](https://github.com/Lexonight1/thermalright-trcc-linux) | Headless cooler daemon; mount writable `/data`, host `/sys` read-only and `/dev/bus/usb` with device access                           |
 
 Atvloadly also needs `seccomp=unconfined` for the upstream signing tools.
