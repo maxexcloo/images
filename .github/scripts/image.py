@@ -1,4 +1,4 @@
-"""Build active image recipes using pinned upstream contexts."""
+"""Plan the CI build matrix for active image recipes."""
 
 import argparse
 import json
@@ -79,47 +79,11 @@ def changes_since(revision):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["build", "matrix"])
     parser.add_argument("image", default="all", nargs="?")
     parser.add_argument("--changed-from")
     args = parser.parse_args()
-    if args.action == "matrix":
-        changed_files = changes_since(args.changed_from)
-        print(json.dumps(matrix(args.image, changed_files)))
-        return
-    selected = images() if args.image == "all" else [args.image]
-    platform = subprocess.check_output(
-        ["docker", "info", "--format", "{{.OSType}}/{{.Architecture}}"], text=True
-    ).strip()
-    platform = platform.replace("/aarch64", "/arm64").replace("/x86_64", "/amd64")
-    for name in selected:
-        data = source(name)
-        if platform.split("/")[1] not in data["architectures"]:
-            if args.image == "all":
-                print(
-                    f"Skipping {name}: {platform} is outside its configured architectures."
-                )
-                continue
-            raise ValueError(f"{name} does not support {platform}")
-        subprocess.run(
-            [
-                "docker",
-                "buildx",
-                "build",
-                "--build-arg",
-                f"UPSTREAM_REFERENCE={data['reference']}",
-                "--build-context",
-                f"upstream={data['context']}",
-                "--load",
-                "--platform",
-                platform,
-                "--tag",
-                f"images-{name}:test",
-                name,
-            ],
-            check=True,
-            cwd=ROOT,
-        )
+    changed_files = changes_since(args.changed_from)
+    print(json.dumps(matrix(args.image, changed_files)))
 
 
 if __name__ == "__main__":

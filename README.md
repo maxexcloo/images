@@ -30,19 +30,6 @@ Check repository configuration:
 mise run check
 ```
 
-Build the active images with Docker and Buildx. Recipes that don't support the
-host architecture are skipped:
-
-```sh
-mise run build
-```
-
-Build one image by recipe name:
-
-```sh
-mise run build atvloadly
-```
-
 ## Publishing
 
 Pushes to `main` publish changed recipes. To rebuild manually, run the
