@@ -25,6 +25,12 @@
   ],
   packageRules: [
     {
+      description: "Read LinuxServer build numbers from Selkies base tags, which also carry a commit",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/linuxserver/baseimage-selkies"],
+      versioning: "regex:^(?<compatibility>[a-z]+\\d*)-[0-9a-f]+-ls(?<patch>\\d+)$",
+    },
+    {
       description: "Batch Reims commits weekly since each image build takes 16–27 minutes",
       matchDatasources: ["git-refs"],
       matchPackageNames: ["https://github.com/steelbrain/reims-vgpu"],
