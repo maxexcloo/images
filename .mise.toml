@@ -1,4 +1,0 @@
-# Development
-[tasks.build]
-description = "Build Active Images For The Local Architecture"
-run = "python .github/scripts/image.py build"
