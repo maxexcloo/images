@@ -14,4 +14,4 @@
 
 ## Verification
 
-Run `mise run fmt` before committing. Never build images locally; verify recipe changes, including their build-time tests, with the Container workflow, where pull requests and dispatches from a branch build without publishing. Verify macOS deployments as described in [`macos/README.md`](macos/README.md#verification).
+Run `mise run fmt` before committing. Verify recipe changes, including their build-time tests, with the Container workflow, where pull requests and dispatches from a branch build without publishing. Verify macOS deployments as described in [`macos/README.md`](macos/README.md#verification).
