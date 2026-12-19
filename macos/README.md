@@ -65,15 +65,9 @@ to shut down before powering off. User-mode networking doesn't need
 A deployment is done when the macOS Recovery desktop is visible and usable on
 the target host, with the native Reims window and Selkies stream running. A
 healthy container, an encoded frame or an Apple boot logo on its own isn't
-enough. Open Recovery's utilities and check keyboard and pointer input before
-calling it ready. Installing macOS is a separate step.
+enough.
 
-From the repository root, run this against the live container:
-
-```sh
-docker exec -i CONTAINER bash < macos/verify-stream.sh
-docker cp CONTAINER:/tmp/macos-recovery.png /tmp/macos-recovery.png
-```
-
-Behind a reverse proxy, also check HTTPS and streaming through its external URL.
-Then use the browser to check Recovery's utilities and input.
+Open the Selkies URL in a browser (and through the external URL if behind a
+reverse proxy), confirm Recovery loads, and check Recovery's utilities plus
+keyboard and pointer input before calling it ready. Installing macOS is a
+separate step.
