@@ -25,6 +25,12 @@
   ],
   packageRules: [
     {
+      description: "BetterBench uses four-part calendar versions such as v26.12.2.2",
+      matchDatasources: ["github-releases"],
+      matchPackageNames: ["GGZ14/BetterBench"],
+      versioning: "loose",
+    },
+    {
       description: "Batch Reims commits weekly since each image build takes 16–27 minutes",
       matchDatasources: ["git-refs"],
       matchPackageNames: ["https://github.com/steelbrain/reims-vgpu"],
