@@ -18,8 +18,8 @@ class MatrixTests(unittest.TestCase):
     def test_metadata_only_changes_need_no_images(self):
         result = matrix(
             changed_files=[
+                "AGENTS.md",
                 "README.md",
-                ".mise.toml",
                 "renovate.json5",
                 "tests/test_image.py",
             ]

@@ -57,6 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IMAGE_NAME: ${{ inputs.image || 'all' }}
         run: |
+          # Rebuild only changed recipes (macOS builds take 16–27 minutes).
           # Cancelled main runs leave changes unpublished; diff against the last successful push.
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             BASE_REVISION=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/container.yaml/runs?branch=$GITHUB_REF_NAME&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' || true)
@@ -99,6 +100,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.recipe.image }}-${{ matrix.architecture }}
           cache-to: ${{ needs.prepare.outputs.publish-enabled == 'true' && format('type=gha,mode=max,scope={0}-{1},ignore-error=true', matrix.recipe.image, matrix.architecture) || '' }}
           context: ./${{ matrix.recipe.image }}
+          # Set OCI labels explicitly so upstream apps do not inherit this repository's licence, title or description.
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
