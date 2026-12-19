@@ -59,7 +59,7 @@ diff --git a/web/static/src/page/add-device/index.vue b/web/static/src/page/add-
 index 7e252b0..3d87957 100644
 --- a/web/static/src/page/add-device/index.vue
 +++ b/web/static/src/page/add-device/index.vue
-@@ -231,10 +231,14 @@ export default {
+@@ -231,10 +231,17 @@ export default {
          // Only Apple TV devices that are currently advertising the manual
          // pairing service can be handed to the existing pairing flow; devices
          // without a known class are also kept.
@@ -71,7 +71,10 @@ index 7e252b0..3d87957 100644
 -            (!device.device_class || this.isAppleTV(device)),
 +            (!device.device_class || this.isAppleTV(device)) &&
 +            !devices.some(
-+              (paired) => paired.status === "paired" && paired.ip === device.ip,
++              (paired) =>
++                Boolean(device.ip) &&
++                paired.status === "paired" &&
++                paired.ip === device.ip,
 +            ),
          );
          this.atvLoaded = true;

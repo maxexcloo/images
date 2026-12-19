@@ -175,10 +175,10 @@ index 26ac3ee..1e19a21 100644
      }
  }
 diff --git a/app/Models/Device.php b/app/Models/Device.php
-index 74bf1f8..9e90ff8 100644
+index 4cf953a..7f187a1 100644
 --- a/app/Models/Device.php
 +++ b/app/Models/Device.php
-@@ -134,6 +134,10 @@ public function getWifiStrengthAttribute(): int
+@@ -138,6 +138,10 @@ public function getWifiStrengthAttribute(): int
  
      public function getUpdateFirmwareAttribute(): bool
      {
@@ -189,7 +189,7 @@ index 74bf1f8..9e90ff8 100644
          if ($this->update_firmware_id) {
              return true;
          }
-@@ -143,6 +147,10 @@ public function getUpdateFirmwareAttribute(): bool
+@@ -147,6 +151,10 @@ public function getUpdateFirmwareAttribute(): bool
  
      public function getFirmwareUrlAttribute(): ?string
      {
@@ -200,7 +200,7 @@ index 74bf1f8..9e90ff8 100644
          if ($this->update_firmware_id) {
              $firmware = Firmware::find($this->update_firmware_id);
              if ($firmware) {
-@@ -163,6 +171,15 @@ public function getFirmwareUrlAttribute(): ?string
+@@ -167,6 +175,17 @@ public function getFirmwareUrlAttribute(): ?string
  
      public function resetUpdateFirmwareFlag(): void
      {
@@ -209,6 +209,8 @@ index 74bf1f8..9e90ff8 100644
 +                ->where('firmware_target', $this->firmware_target)
 +                ->where('firmware_update_path', $this->firmware_update_path)
 +                ->update(['firmware_update_path' => null]);
++            $this->firmware_update_path = null;
++            $this->syncOriginalAttribute('firmware_update_path');
 +
 +            return;
 +        }
@@ -337,18 +339,6 @@ index 0000000..4dd980b
 +        });
 +    }
 +};
-diff --git a/docs/docs/getting-started/environment-variables.md b/docs/docs/getting-started/environment-variables.md
-index e8238c1..6e4df64 100644
---- a/docs/docs/getting-started/environment-variables.md
-+++ b/docs/docs/getting-started/environment-variables.md
-@@ -7,6 +7,7 @@ # Environment variables
- 
- | Variable | Description | Default |
- | --- | --- | --- |
-+| `TRMNL_FIRMWARE_CATALOGUE_URL` | Optional firmware catalogue URL in [TRMNL Builds](https://maxexcloo.github.io/trmnl-builds/catalogue.json) format | unset |
- | `TRMNL_PROXY_BASE_URL` | Base URL of the native TRMNL service | `https://trmnl.app` |
- | `TRMNL_PROXY_REFRESH_MINUTES` | How often to fetch new images from the cloud service | `15` |
- | `MULTIUSER_REGISTRATION_ENABLED` | After the first account, allow more signups and disable user-authored Blade. Trusted environments only (family, friends) | `0` |
 diff --git a/resources/views/components/devices/action-modals.blade.php b/resources/views/components/devices/action-modals.blade.php
 index b7432be..047665f 100644
 --- a/resources/views/components/devices/action-modals.blade.php
@@ -451,10 +441,10 @@ index b7432be..047665f 100644
              <div class="flex">
                  <flux:spacer />
 diff --git a/resources/views/livewire/devices/configure.blade.php b/resources/views/livewire/devices/configure.blade.php
-index 7628c97..d04afed 100644
+index 4141036..5bc1172 100644
 --- a/resources/views/livewire/devices/configure.blade.php
 +++ b/resources/views/livewire/devices/configure.blade.php
-@@ -41,6 +41,8 @@
+@@ -38,6 +38,8 @@
  
      public $device_model_id;
  
@@ -463,7 +453,7 @@ index 7628c97..d04afed 100644
      public $is_mirror = false;
  
      public $mirror_device_id = null;
-@@ -98,6 +100,7 @@ public function mount(App\Models\Device $device)
+@@ -95,6 +97,7 @@ public function mount(App\Models\Device $device)
          $this->rotate = $device->rotate;
          $this->image_format = $device->image_format;
          $this->device_model_id = $device->device_model_id;
@@ -471,7 +461,7 @@ index 7628c97..d04afed 100644
          $this->maximum_compatibility = $device->maximum_compatibility;
          $this->scale_level = $device->scale_level?->value;
          $this->deviceModels = DeviceModel::orderBy('label')->get()->sortBy(function ($deviceModel) {
-@@ -107,7 +110,9 @@ public function mount(App\Models\Device $device)
+@@ -104,7 +107,9 @@ public function mount(App\Models\Device $device)
              return $isTrmnl ? '0'.$deviceModel->label : '1'.$deviceModel->label;
          });
          $this->playlists = $device->playlists()->with('items.plugin')->orderBy('created_at')->get();
@@ -482,7 +472,7 @@ index 7628c97..d04afed 100644
          $this->sleep_mode_enabled = $device->sleep_mode_enabled ?? false;
          $this->sleep_mode_from = optional($device->sleep_mode_from)->format('H:i');
          $this->sleep_mode_to = optional($device->sleep_mode_to)->format('H:i');
-@@ -184,6 +189,7 @@ public function updateDevice()
+@@ -181,6 +186,7 @@ public function updateDevice()
              'rotate' => 'required|integer|min:0|max:359',
              'image_format' => 'required|string',
              'device_model_id' => 'nullable|exists:device_models,id',
@@ -490,7 +480,7 @@ index 7628c97..d04afed 100644
              'mirror_device_id' => 'required_if:is_mirror,true',
              'maximum_compatibility' => 'boolean',
              'scale_level' => ['nullable', Rule::enum(ScaleLevel::class)],
-@@ -208,7 +214,32 @@ public function updateDevice()
+@@ -205,7 +211,32 @@ public function updateDevice()
          // Convert empty string to null for custom selection
          $deviceModelId = empty($this->device_model_id) ? null : $this->device_model_id;
  
@@ -523,7 +513,7 @@ index 7628c97..d04afed 100644
              'name' => $this->name,
              'friendly_id' => $this->friendly_id,
              'mac_address' => $this->mac_address,
-@@ -516,6 +547,14 @@ class="max-w-xs"
+@@ -497,6 +528,14 @@ class="max-w-xs"
                          @endforeach
                      </flux:select>
  
@@ -538,7 +528,7 @@ index 7628c97..d04afed 100644
                      <flux:checkbox wire:model.live="is_mirror" label="Mirrors Device" />
                      @if ($is_mirror)
                          <flux:select wire:model="mirror_device_id" label="Select Device to Mirror">
-@@ -634,6 +673,7 @@ class="max-w-xs"
+@@ -615,6 +654,7 @@ class="max-w-xs"
                  :device="$device"
                  :firmwares="$this->firmwares"
                  :selected-firmware-model="$this->selected_firmware_model"
@@ -558,99 +548,3 @@ index c87eb71..56e17e8 100644
              :simulate-physical-device="$this->simulate_physical_device"
              :timezone="$this->timezone"
              :selectable-plugins="$this->selectablePlugins"
-diff --git a/tests/Feature/Devices/CustomFirmwareTest.php b/tests/Feature/Devices/CustomFirmwareTest.php
-new file mode 100644
-index 0000000..f28fe0e
---- /dev/null
-+++ b/tests/Feature/Devices/CustomFirmwareTest.php
-@@ -0,0 +1,90 @@
-+<?php
-+
-+use App\Models\Device;
-+use App\Models\User;
-+use Bnussbau\EpaperPipeline\EpaperPipeline;
-+use Illuminate\Support\Facades\Http;
-+use Illuminate\Support\Facades\Storage;
-+use Livewire\Livewire;
-+
-+beforeEach(function (): void {
-+    $this->user = User::factory()->create();
-+    $this->device = Device::factory()->for($this->user)->create([
-+        'width' => 960,
-+        'height' => 540,
-+        'rotate' => 0,
-+        'image_format' => 'png',
-+        'maximum_compatibility' => false,
-+    ]);
-+    $this->catalogueUrl = 'https://builds.example/catalogue.json';
-+    $this->binaryUrl = 'https://builds.example/releases/v1.8.19/patched.bin';
-+    $this->binary = 'patched firmware image';
-+    $this->sha = hash('sha256', $this->binary);
-+    $this->build = [
-+        'status' => 'success',
-+        'files' => [
-+            ['name' => 'TRMNL_X_PAPERS3-patched-full-flash.bin', 'url' => 'https://builds.example/full.bin', 'sha256' => $this->sha],
-+            ['name' => 'TRMNL_X_PAPERS3-patched-application.bin', 'url' => $this->binaryUrl, 'sha256' => $this->sha],
-+        ],
-+    ];
-+    config(['services.trmnl.firmware_catalogue_url' => $this->catalogueUrl]);
-+    Http::preventStrayRequests();
-+    Storage::fake('public');
-+    EpaperPipeline::fake();
-+    $this->actingAs($this->user);
-+});
-+
-+test('a device can install a release for its assigned build through the existing OTA response', function (): void {
-+    Http::fake([
-+        $this->catalogueUrl => Http::response([
-+            ['tag' => 'v1.8.19', 'targets' => [$this->build]],
-+            ['tag' => 'v1.8.18', 'targets' => [
-+                ['status' => 'success', 'files' => [
-+                    ['name' => 'TRMNL_X_PAPERS3-application.bin', 'url' => 'https://builds.example/stock.bin', 'sha256' => $this->sha],
-+                ]],
-+            ]],
-+        ]),
-+        $this->binaryUrl => Http::response($this->binary),
-+    ]);
-+
-+    Livewire::test('devices.configure', ['device' => $this->device])
-+        ->set('firmware_target', 'TRMNL_X_PAPERS3-patched')
-+        ->call('updateDevice')
-+        ->assertHasNoErrors()
-+        ->call('prepareFirmwareUpdate', $this->device->id)
-+        ->assertSet('custom_firmware_versions', ['v1.8.19'])
-+        ->set('selected_custom_firmware', 'v1.8.18')
-+        ->call('updateFirmware', $this->device->id)
-+        ->assertHasErrors('selected_custom_firmware')
-+        ->set('selected_custom_firmware', 'v1.8.19')
-+        ->call('updateFirmware', $this->device->id)
-+        ->assertHasNoErrors();
-+
-+    $disk = Storage::disk('public');
-+    $path = 'firmwares/custom/'.$this->sha.'.bin';
-+    expect($disk->get($path))->toBe($this->binary);
-+
-+    $this->withHeaders(['id' => $this->device->mac_address, 'access-token' => $this->device->api_key])
-+        ->get('/api/display')
-+        ->assertOk()
-+        ->assertJsonPath('update_firmware', true)
-+        ->assertJsonPath('firmware_url', $disk->url($path));
-+
-+    expect($this->device->fresh()->firmware_update_path)->toBeNull();
-+});
-+
-+test('a firmware binary with a different checksum is never queued', function (): void {
-+    $this->device->update(['firmware_target' => 'TRMNL_X_PAPERS3-patched']);
-+    Http::fake([
-+        $this->catalogueUrl => Http::response([['tag' => 'v1.8.19', 'targets' => [$this->build]]]),
-+        $this->binaryUrl => Http::response('a different image'),
-+    ]);
-+
-+    Livewire::test('devices.manage')
-+        ->set('selected_custom_firmware', 'v1.8.19')
-+        ->call('updateFirmware', $this->device->id)
-+        ->assertHasErrors('selected_custom_firmware');
-+
-+    expect($this->device->fresh()->firmware_update_path)->toBeNull();
-+    Storage::disk('public')->assertMissing('firmwares/custom/'.$this->sha.'.bin');
-+});
