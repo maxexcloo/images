@@ -27,7 +27,7 @@ RUN chmod 1777 /tmp \
     && sed -i 's|http://|https://|g' /etc/apt/sources.list \
     && apt-get update -o APT::Update::Error-Mode=any \
     && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
-        avahi-daemon avahi-utils dbus \
+        avahi-daemon dbus \
     && rm -rf /var/lib/apt/lists/*
 COPY config.yaml /keep/config.yaml
 COPY --from=backend /atvloadly /usr/bin/atvloadly
