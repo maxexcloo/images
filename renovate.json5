@@ -34,7 +34,8 @@
       description: "Batch Reims commits weekly since each image build takes 16–27 minutes",
       matchDatasources: ["git-refs"],
       matchPackageNames: ["https://github.com/steelbrain/reims-vgpu"],
-      schedule: ["* * * * 1"],
+      // A whole-day window raises a new PR after each merge.
+      schedule: ["* 0-5 * * 1"],
     },
   ],
 }
