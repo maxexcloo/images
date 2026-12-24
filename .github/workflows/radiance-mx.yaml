@@ -37,7 +37,12 @@ jobs:
       - name: Fetch Source
         run: |
           git init -q "$RUNNER_TEMP/src"
-          git -C "$RUNNER_TEMP/src" fetch -q --depth 1 https://codeberg.org/maxexcloo/radiance.git "$SOURCE"
+          # Codeberg drops or times out fetches at busy times.
+          for attempt in 1 2 3 4 5; do
+            git -C "$RUNNER_TEMP/src" -c http.version=HTTP/1.1 fetch -q --depth 1 \
+              https://codeberg.org/maxexcloo/radiance.git "$SOURCE" && break
+            [ "$attempt" -lt 5 ] && sleep 60
+          done
           git -C "$RUNNER_TEMP/src" checkout -q FETCH_HEAD
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -63,7 +68,12 @@ jobs:
       - name: Fetch Source
         run: |
           git init -q "$RUNNER_TEMP/src"
-          git -C "$RUNNER_TEMP/src" fetch -q --depth 1 https://codeberg.org/maxexcloo/radiance.git "$SOURCE"
+          # Codeberg drops or times out fetches at busy times.
+          for attempt in 1 2 3 4 5; do
+            git -C "$RUNNER_TEMP/src" -c http.version=HTTP/1.1 fetch -q --depth 1 \
+              https://codeberg.org/maxexcloo/radiance.git "$SOURCE" && break
+            [ "$attempt" -lt 5 ] && sleep 60
+          done
           git -C "$RUNNER_TEMP/src" checkout -q FETCH_HEAD
       - uses: docker/setup-buildx-action@v4
         id: buildx
