@@ -1,8 +1,9 @@
 name: Radiance MX
 
-# Radiance 2.13.0 with the encoder tower room fix (https://codeberg.org/StillDeadcode/radiance/pulls/1721),
-# built from 2.13.0's own Dockerfile for the R9700 (gfx1201). A cold build is too long for one job, so
-# libLLVM, the compile and the host tests run as separate jobs. An existing tag is never replaced.
+# Radiance 2.13.0 with our open upstream PRs merged in (branch mx/2.13.0-mx.2 of
+# https://codeberg.org/maxexcloo/radiance), built from 2.13.0's own Dockerfile for the R9700
+# (gfx1201). A cold build is too long for one job, so libLLVM, the compile and the host tests run
+# as separate jobs. An existing tag is never replaced.
 
 on:
   push:
@@ -20,13 +21,13 @@ permissions:
 
 env:
   IMAGE: ghcr.io/maxexcloo/radiance-mx
-  SOURCE: db7ee121c6ebc9cdc01b0233880e57d89f31aa36
-  TAG: 2.13.0-mx.1
+  SOURCE: 850eff287579f30bfd6dce784fa6310b2d6f9613
+  TAG: 2.13.0-mx.2
   BUILD_ARGS: |
     GPU_TARGETS=gfx1201
     JOBS=4
     VERSION=2.13.0
-    REVISION=db7ee121c6eb
+    REVISION=850eff287579
 
 jobs:
   # ROCm's libLLVM rebuild, cached in the registry so the build job starts from it.
