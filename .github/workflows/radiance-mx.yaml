@@ -1,6 +1,6 @@
 name: Radiance MX
 
-# Radiance 2.13.0 with our open upstream PRs merged in (branch mx/2.13.0-mx.2 of
+# Radiance 2.13.0 with our open upstream PRs merged in (branch mx/2.13.0-mx.3 of
 # https://codeberg.org/maxexcloo/radiance), built from 2.13.0's own Dockerfile for the R9700
 # (gfx1201). A cold build is too long for one job, so libLLVM, the compile and the host tests run
 # as separate jobs. An existing tag is never replaced.
@@ -21,13 +21,13 @@ permissions:
 
 env:
   IMAGE: ghcr.io/maxexcloo/radiance-mx
-  SOURCE: 850eff287579f30bfd6dce784fa6310b2d6f9613
-  TAG: 2.13.0-mx.2
+  SOURCE: 31cb4a3fc002120108be6ada1f335f7cba0a0d3a
+  TAG: 2.13.0-mx.3
   BUILD_ARGS: |
     GPU_TARGETS=gfx1201
     JOBS=4
     VERSION=2.13.0
-    REVISION=850eff287579
+    REVISION=31cb4a3fc002
 
 jobs:
   # ROCm's libLLVM rebuild, cached in the registry so the build job starts from it.
