@@ -36,14 +36,11 @@ jobs:
     steps:
       - name: Fetch Source
         run: |
-          git init -q "$RUNNER_TEMP/src"
-          # Codeberg drops or times out fetches at busy times.
-          for attempt in 1 2 3 4 5; do
-            git -C "$RUNNER_TEMP/src" -c http.version=HTTP/1.1 fetch -q --depth 1 \
-              https://codeberg.org/maxexcloo/radiance.git "$SOURCE" && break
-            [ "$attempt" -lt 5 ] && sleep 60
-          done
-          git -C "$RUNNER_TEMP/src" checkout -q FETCH_HEAD
+          # The commit's archive, as docker/build.sh builds from; Codeberg times out git fetches by commit.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$RUNNER_TEMP/src.tar.gz" \
+            "https://codeberg.org/maxexcloo/radiance/archive/$SOURCE.tar.gz"
+          mkdir "$RUNNER_TEMP/src"
+          tar -xzf "$RUNNER_TEMP/src.tar.gz" -C "$RUNNER_TEMP/src" --strip-components=1
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -67,14 +64,11 @@ jobs:
     steps:
       - name: Fetch Source
         run: |
-          git init -q "$RUNNER_TEMP/src"
-          # Codeberg drops or times out fetches at busy times.
-          for attempt in 1 2 3 4 5; do
-            git -C "$RUNNER_TEMP/src" -c http.version=HTTP/1.1 fetch -q --depth 1 \
-              https://codeberg.org/maxexcloo/radiance.git "$SOURCE" && break
-            [ "$attempt" -lt 5 ] && sleep 60
-          done
-          git -C "$RUNNER_TEMP/src" checkout -q FETCH_HEAD
+          # The commit's archive, as docker/build.sh builds from; Codeberg times out git fetches by commit.
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$RUNNER_TEMP/src.tar.gz" \
+            "https://codeberg.org/maxexcloo/radiance/archive/$SOURCE.tar.gz"
+          mkdir "$RUNNER_TEMP/src"
+          tar -xzf "$RUNNER_TEMP/src.tar.gz" -C "$RUNNER_TEMP/src" --strip-components=1
       - uses: docker/setup-buildx-action@v4
         id: buildx
       - uses: docker/login-action@v4
