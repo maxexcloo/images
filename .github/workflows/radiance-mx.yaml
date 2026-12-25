@@ -51,17 +51,20 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-llvm
-          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-llvm,mode=max
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref={0}:buildcache-llvm,mode=max', env.IMAGE) || '' }}
           context: ${{ runner.temp }}/src
           target: llvm
 
   # Compiles with ccache carried in the Actions cache, pushes the build stage for the test jobs and
-  # the runtime image as a candidate that publish promotes once they pass.
+  # the runtime image as an untagged candidate that publish promotes on main once they pass.
   build:
     needs: llvm
     runs-on: ubuntu-latest
     # A cold compile took about three hours on this runner.
     timeout-minutes: 330
+    outputs:
+      build_digest: ${{ steps.build.outputs.digest }}
+      runtime_digest: ${{ steps.runtime.outputs.digest }}
     steps:
       - name: Fetch Source
         run: |
@@ -87,19 +90,22 @@ jobs:
           builder: ${{ steps.buildx.outputs.name }}
           cache-map: '{"${{ runner.temp }}/ccache": {"target": "/ccache", "id": "radiance-ccache"}}'
           scratch-dir: ${{ runner.temp }}/dance
-      - name: Build
+      - id: build
+        name: Build
         uses: docker/build-push-action@v7
         with:
           build-args: ${{ env.BUILD_ARGS }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-llvm
           context: ${{ runner.temp }}/src
-          outputs: type=image,name=${{ env.IMAGE }}:ci-build-${{ github.run_id }},push=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false
           target: build
       # The test jobs gate publishing, so the runtime image takes the test stage's marker from here
       # rather than running the suite.
       - name: Mark Host Tests
         run: mkdir -p "$RUNNER_TEMP/tested/build" && touch "$RUNNER_TEMP/tested/build/host-tests-passed"
-      - name: Build Runtime Candidate
+      - id: runtime
+        name: Build Runtime Candidate
         uses: docker/build-push-action@v7
         with:
           build-args: ${{ env.BUILD_ARGS }}
@@ -109,8 +115,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.url=https://codeberg.org/maxexcloo/radiance
-          push: true
-          tags: ${{ env.IMAGE }}:ci-${{ github.run_id }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
 
   # The host ctest suite, split across runners. The hosted runner is slower than
   # hostbench_test_perf's reference machine, so that timing test is left out; chain_scalar_audit
@@ -132,8 +137,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
       - name: Test
+        env:
+          BUILD_DIGEST: ${{ needs.build.outputs.build_digest }}
         run: |
-          docker run --rm -e RAD_TEST_CPU_BUDGET_SCALE=2 "$IMAGE:ci-build-$GITHUB_RUN_ID" \
+          docker run --rm -e RAD_TEST_CPU_BUDGET_SCALE=2 "$IMAGE@$BUILD_DIGEST" \
             ctest --test-dir /build -LE 'gpu|oot|parity' -E 'hostbench_test_perf|chain_scalar_audit' \
             -I "${{ matrix.shard }},,${{ strategy.job-total }}" --output-on-failure
 
@@ -150,12 +157,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
       - name: Check Compiler & Audit Kernels
+        env:
+          BUILD_DIGEST: ${{ needs.build.outputs.build_digest }}
         run: |
-          docker run --rm "$IMAGE:ci-build-$GITHUB_RUN_ID" bash -c \
+          docker run --rm "$IMAGE@$BUILD_DIGEST" bash -c \
             'bash docker/llvm-check.sh /build && ctest --test-dir /build -R "^chain_scalar_audit$" --output-on-failure'
 
   publish:
-    needs: test
+    if: github.ref == 'refs/heads/main'
+    needs: [build, test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -165,9 +175,34 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
       - name: Promote Candidate
+        env:
+          RUNTIME_DIGEST: ${{ needs.build.outputs.runtime_digest }}
         run: |
           if docker buildx imagetools inspect "$IMAGE:$TAG" > /dev/null 2>&1; then
             echo "$IMAGE:$TAG already exists; left as it is"
             exit 0
           fi
-          docker buildx imagetools create "$IMAGE:ci-$GITHUB_RUN_ID" --tag "$IMAGE:$TAG"
+          docker buildx imagetools create "$IMAGE@$RUNTIME_DIGEST" --tag "$IMAGE:$TAG"
+
+  cleanup:
+    if: always() && (needs.build.outputs.build_digest != '' || needs.build.outputs.runtime_digest != '')
+    needs: [build, test, audit, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prune Temporary Images
+        env:
+          BUILD_DIGEST: ${{ needs.build.outputs.build_digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNTIME_DIGEST: ${{ needs.build.outputs.runtime_digest }}
+        run: |
+          package=${IMAGE##*/}
+          for digest in "$BUILD_DIGEST" "$RUNTIME_DIGEST"; do
+            [ -n "$digest" ] || continue
+            id=$(gh api --paginate --slurp "users/${GITHUB_REPOSITORY_OWNER}/packages/container/$package/versions" |
+              jq -r --arg d "$digest" '(add // [])[] | select(.name == $d and (.metadata.container.tags | length) == 0) | .id' |
+              head -n 1)
+            if [ -n "$id" ]; then
+              gh api --method DELETE "users/${GITHUB_REPOSITORY_OWNER}/packages/container/$package/versions/$id"
+            fi
+          done
