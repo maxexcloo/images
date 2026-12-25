@@ -31,7 +31,6 @@ env:
     GPU_TARGETS=gfx1201
     JOBS=4
     VERSION=2.13.0
-    REVISION=593bdbf4f841
 
 jobs:
   prepare:
@@ -44,6 +43,7 @@ jobs:
     outputs:
       build-required: ${{ steps.tag.outputs.exists != 'true' || github.event_name == 'workflow_dispatch' }}
       publish-enabled: ${{ github.ref == 'refs/heads/main' && steps.tag.outputs.exists != 'true' }}
+      revision: ${{ steps.tag.outputs.revision }}
     steps:
       - id: tag
         name: Check Existing Tag
@@ -51,6 +51,7 @@ jobs:
         env:
           GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          printf 'revision=%.12s\n' "$SOURCE" >> "$GITHUB_OUTPUT"
           registry=${IMAGE%%/*}
           repository=${IMAGE#*/}
           registry_token=$(curl --silent --show-error --fail --get \
@@ -106,7 +107,9 @@ jobs:
       - name: Build FFmpeg Cache
         uses: docker/build-push-action@v7
         with:
-          build-args: ${{ env.BUILD_ARGS }}
+          build-args: |
+            ${{ env.BUILD_ARGS }}
+            REVISION=${{ needs.prepare.outputs.revision }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-ffmpeg
           cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref={0}:buildcache-ffmpeg,mode=max', env.IMAGE) || '' }}
           context: ${{ runner.temp }}/src
@@ -114,7 +117,9 @@ jobs:
       - name: Build LLVM Cache
         uses: docker/build-push-action@v7
         with:
-          build-args: ${{ env.BUILD_ARGS }}
+          build-args: |
+            ${{ env.BUILD_ARGS }}
+            REVISION=${{ needs.prepare.outputs.revision }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-llvm
           cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref={0}:buildcache-llvm,mode=max', env.IMAGE) || '' }}
           context: ${{ runner.temp }}/src
@@ -171,6 +176,7 @@ jobs:
         with:
           build-args: |
             ${{ env.BUILD_ARGS }}
+            REVISION=${{ needs.prepare.outputs.revision }}
             TEST_CPU_BUDGET_SCALE=2
             TEST_EXCLUDE=${{ inputs.audit && 'hostbench_test_perf' || 'hostbench_test_perf|chain_scalar_audit' }}
             TEST_JOBS=2
