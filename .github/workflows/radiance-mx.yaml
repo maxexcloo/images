@@ -1,6 +1,6 @@
 name: Radiance MX
 
-# Radiance 2.13.0 with our open upstream PRs and PR 1641 merged in (branch mx/2.13.0-mx.4 of
+# Radiance 2.13.0 with our open upstream PRs and PR 1641 merged in (branch mx/2.13.0-mx.5 of
 # https://codeberg.org/maxexcloo/radiance), built from 2.13.0's own Dockerfile for the R9700
 # (gfx1201). Base toolchains (FFmpeg and libLLVM) are cached in a separate job so a cold compile
 # fits comfortably in one runner job. An existing tag is never replaced.
@@ -25,13 +25,13 @@ permissions:
 
 env:
   IMAGE: ghcr.io/maxexcloo/radiance-mx
-  SOURCE: 57b17c3de847ee2e3384717759335087dd76f460
-  TAG: 2.13.0-mx.4
+  SOURCE: 593bdbf4f841d227f6cce0c091fe5c1a8f9b236c
+  TAG: 2.13.0-mx.5
   BUILD_ARGS: |-
     GPU_TARGETS=gfx1201
     JOBS=4
     VERSION=2.13.0
-    REVISION=57b17c3de847
+    REVISION=593bdbf4f841
 
 jobs:
   prepare:
