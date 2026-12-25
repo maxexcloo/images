@@ -25,6 +25,12 @@
   ],
   packageRules: [
     {
+      description: "Batch microBenchmark commits weekly since each may change its tasks",
+      matchDatasources: ["git-refs"],
+      matchPackageNames: ["https://github.com/Code000-211/microBenchmark"],
+      schedule: ["* 0-5 * * 1"],
+    },
+    {
       description: "BetterBench uses four-part calendar versions such as v26.12.2.2",
       matchDatasources: ["github-releases"],
       matchPackageNames: ["GGZ14/BetterBench"],
