@@ -47,8 +47,9 @@ def main():
                 key=lambda task: len(task["prompt"]),
             ),
         )
-        # The second pass retries the first's errors.
-        for _ in range(2):
+        # The second pass retries only retryable errors, not prompts the model lacked room or time for.
+        last_error = None
+        for attempt in range(2):
             result = run(
                 tasks,
                 traces,
@@ -61,15 +62,24 @@ def main():
                 timeout=3600,
                 workers=args.concurrency,
             )
-            if result["complete"]:
+            rows = {(row["id"], row["sample_seed"]): row for row in read(traces)}
+            for row in rows.values():
+                if row["error"] and row["error"].startswith(UNANSWERED):
+                    last_error = last_error or row["error"]
+                    row["error"] = None
+            errors = [row["error"] for row in rows.values() if row["error"]]
+            if not errors:
                 break
-        rows = {(row["id"], row["sample_seed"]): row for row in read(traces)}
-        errors = [row["error"] for row in rows.values() if row["error"]]
-        failed = [error for error in errors if not error.startswith(UNANSWERED)]
-        if failed or len(rows) < result["total"]:
-            sys.exit(f"the run is incomplete: {(failed or errors)[0]}")
-        for row in rows.values():
-            row["error"] = None
+            if attempt == 0:
+                traces.unlink()
+                write(traces, rows.values())
+        if errors or len(rows) < result["total"]:
+            reason = (
+                errors[0]
+                if errors
+                else last_error or f"{len(rows)} of {result['total']} tasks ran"
+            )
+            sys.exit(f"the run is incomplete: {reason}")
         write(scored, rows.values())
         results = report(scored)
     source = json.loads(Path("/app/source.json").read_text())
