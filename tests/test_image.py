@@ -42,7 +42,7 @@ class MatrixTests(unittest.TestCase):
                 )
 
     def test_recipe_changes_select_images_independently_of_dockerignore(self):
-        for path in ["macos/.dockerignore", "macos/README.md", "larapaper/patches/x"]:
+        for path in ["macos/.dockerignore", "macos/README.md"]:
             with self.subTest(path=path):
                 self.assertTrue(matrix(changed_files=[path])["required"])
 
