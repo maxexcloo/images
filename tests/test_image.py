@@ -70,6 +70,13 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(versions["macos"], "")
         self.assertRegex(versions["trcc"], r"^v\d+\.\d+\.\d+$")
 
+    def test_only_pinned_revisions_have_an_upstream_context(self):
+        recipes = {recipe["image"]: recipe for recipe in matrix()["include"]}
+        self.assertNotIn("context", recipes["atvloadly"])
+        self.assertTrue(
+            recipes["trcc"]["context"].endswith(f"#{recipes['trcc']['revision']}")
+        )
+
     def test_unknown_manual_recipe_fails(self):
         with self.assertRaises(KeyError):
             matrix("not-a-recipe")

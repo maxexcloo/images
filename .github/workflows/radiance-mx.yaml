@@ -45,38 +45,26 @@ jobs:
       publish-enabled: ${{ github.ref == 'refs/heads/main' && steps.tag.outputs.exists != 'true' }}
       revision: ${{ steps.tag.outputs.revision }}
     steps:
+      - &log-in
+        name: Log In to GHCR
+        uses: docker/login-action@v4
+        with:
+          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
       - id: tag
         name: Check Existing Tag
-        shell: bash
-        env:
-          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf 'revision=%.12s\n' "$SOURCE" >> "$GITHUB_OUTPUT"
-          registry=${IMAGE%%/*}
-          repository=${IMAGE#*/}
-          registry_token=$(curl --silent --show-error --fail --get \
-            --variable '%GITHUB_ACTOR' --variable '%GHCR_PASSWORD' \
-            --expand-user '{{GITHUB_ACTOR}}:{{GHCR_PASSWORD}}' \
-            --data-urlencode "scope=repository:$repository:pull" \
-            "https://$registry/token" | jq -er '.token | select(length > 0)')
-          status=$(printf 'Authorization: Bearer %s\n' "$registry_token" |
-            curl --head --silent --show-error --header @- \
-              --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
-              --output /dev/null --write-out '%{http_code}' \
-              "https://$registry/v2/$repository/manifests/$TAG")
-          case "$status" in
-            200)
-              echo "$IMAGE:$TAG already exists"
-              echo "exists=true" >> "$GITHUB_OUTPUT"
-              ;;
-            404)
-              echo "exists=false" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              printf 'Could not inspect %s:%s (HTTP %s)\n' "$IMAGE" "$TAG" "$status" >&2
-              exit 1
-              ;;
-          esac
+          if error=$(docker buildx imagetools inspect "$IMAGE:$TAG" 2>&1 >/dev/null); then
+            echo "$IMAGE:$TAG already exists"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif [ "$error" = "ERROR: $IMAGE:$TAG: not found" ]; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            printf '%s\n' "$error" >&2
+            exit 1
+          fi
 
   # FFmpeg and ROCm's libLLVM rebuild, cached in the registry with the same BUILD_ARGS as build.
   base:
@@ -89,7 +77,8 @@ jobs:
       packages: write
     timeout-minutes: 150
     steps:
-      - name: Fetch Source
+      - &fetch-source
+        name: Fetch Source
         run: |
           # The commit's archive, as docker/build.sh builds from; Codeberg times out git fetches by commit.
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$RUNNER_TEMP/src.tar.gz" \
@@ -98,12 +87,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/src.tar.gz" -C "$RUNNER_TEMP/src" --strip-components=1
       - name: Set Up Docker Buildx
         uses: docker/setup-buildx-action@v4
-      - name: Log In to GHCR
-        uses: docker/login-action@v4
-        with:
-          password: ${{ secrets.GITHUB_TOKEN }}
-          registry: ghcr.io
-          username: ${{ github.actor }}
+      - *log-in
       - name: Build FFmpeg Cache
         uses: docker/build-push-action@v7
         with:
@@ -141,22 +125,11 @@ jobs:
       # mem_test reserves pools larger than the runner's RAM without touching them.
       - name: Allow Memory Overcommit
         run: sudo sysctl -w vm.overcommit_memory=1
-      - name: Fetch Source
-        run: |
-          # The commit's archive, as docker/build.sh builds from; Codeberg times out git fetches by commit.
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$RUNNER_TEMP/src.tar.gz" \
-            "https://codeberg.org/maxexcloo/radiance/archive/$SOURCE.tar.gz"
-          mkdir "$RUNNER_TEMP/src"
-          tar -xzf "$RUNNER_TEMP/src.tar.gz" -C "$RUNNER_TEMP/src" --strip-components=1
+      - *fetch-source
       - id: buildx
         name: Set Up Docker Buildx
         uses: docker/setup-buildx-action@v4
-      - name: Log In to GHCR
-        uses: docker/login-action@v4
-        with:
-          password: ${{ secrets.GITHUB_TOKEN }}
-          registry: ghcr.io
-          username: ${{ github.actor }}
+      - *log-in
       - name: Restore ccache
         uses: actions/cache@v6
         with:
