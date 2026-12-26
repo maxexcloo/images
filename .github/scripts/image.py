@@ -17,6 +17,8 @@ def images():
 def source(name):
     data = json.loads((ROOT / name / "source.json").read_text())
     data.setdefault("architectures", ["amd64", "arm64"])
+    if "revision" not in data:
+        return data
     upstream = f"https://github.com/{data['repository']}.git"
     if git_query := data.pop("gitQuery", None):
         data["context"] = f"{upstream}?ref={data['revision']}&{git_query}"
