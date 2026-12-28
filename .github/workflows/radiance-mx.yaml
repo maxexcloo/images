@@ -3,7 +3,9 @@ name: Radiance MX
 # Radiance 2.13.0 with our open upstream PRs, PR 1641 and MiniMax-H3 speedups (branch mx/2.13.0-mx.7 of
 # https://codeberg.org/maxexcloo/radiance), built from 2.13.0's own Dockerfile for the R9700
 # (gfx1201). Base toolchains (FFmpeg and libLLVM) are cached in a separate job so a cold compile
-# fits comfortably in one runner job. An existing tag is never replaced.
+# fits comfortably in one runner job. Every build that passes its tests is pushed as tested-<key>;
+# main publishes that image under TAG, building it only if no branch has. An existing TAG is never
+# replaced.
 
 on:
   push:
@@ -41,10 +43,15 @@ jobs:
       packages: read
     timeout-minutes: 5
     outputs:
-      build-required: ${{ steps.tag.outputs.exists != 'true' || github.event_name == 'workflow_dispatch' }}
-      publish-enabled: ${{ github.ref == 'refs/heads/main' && steps.tag.outputs.exists != 'true' }}
-      revision: ${{ steps.tag.outputs.revision }}
+      build-required: ${{ inputs.audit || steps.tags.outputs.tested-exists != 'true' && (steps.tags.outputs.release-exists != 'true' || github.event_name == 'workflow_dispatch') }}
+      publish-enabled: ${{ github.ref == 'refs/heads/main' && steps.tags.outputs.release-exists != 'true' }}
+      revision: ${{ steps.tags.outputs.revision }}
+      tested-tag: ${{ steps.tags.outputs.tested-tag }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - &log-in
         name: Log In to GHCR
         uses: docker/login-action@v4
@@ -52,21 +59,26 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
           registry: ghcr.io
           username: ${{ github.actor }}
-      - id: tag
-        name: Check Existing Tag
+      - id: tags
+        name: Check Existing Tags
         run: |
-          printf 'revision=%.12s\n' "$SOURCE" >> "$GITHUB_OUTPUT"
-          if error=$(docker buildx imagetools inspect "$IMAGE:$TAG" 2>&1 >/dev/null); then
-            echo "$IMAGE:$TAG already exists"
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          elif [ "$error" = "ERROR: $IMAGE:$TAG: not found" ]; then
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          else
-            printf '%s\n' "$error" >&2
-            exit 1
-          fi
+          # Key on the environment and every job that shapes the image, so any change to them rebuilds.
+          definition=$(yq -o=json 'explode(.) | [.env | del(.TAG), (.jobs | pick(["prepare", "base", "build"]))]' .github/workflows/radiance-mx.yaml)
+          tested_tag=tested-$(printf '%s' "$definition" | sha256sum | cut -d ' ' -f 1)
+          printf 'revision=%.12s\ntested-tag=%s\n' "$SOURCE" "$tested_tag" >> "$GITHUB_OUTPUT"
+          for check in "release $TAG" "tested $tested_tag"; do
+            reference=$IMAGE:${check#* }
+            if error=$(docker buildx imagetools inspect "$reference" 2>&1 >/dev/null); then
+              echo "$reference already exists"
+              echo "${check% *}-exists=true" >> "$GITHUB_OUTPUT"
+            elif [ "$error" != "ERROR: $reference: not found" ]; then
+              printf '%s\n' "$error" >&2
+              exit 1
+            fi
+          done
 
   # FFmpeg and ROCm's libLLVM rebuild, cached in the registry with the same BUILD_ARGS as build.
+  # Branches save them too, as main no longer builds what a branch has tested.
   base:
     if: needs.prepare.outputs.build-required == 'true'
     name: Build Base Caches
@@ -95,7 +107,7 @@ jobs:
             ${{ env.BUILD_ARGS }}
             REVISION=${{ needs.prepare.outputs.revision }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-ffmpeg
-          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref={0}:buildcache-ffmpeg,mode=max', env.IMAGE) || '' }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-ffmpeg,mode=max
           context: ${{ runner.temp }}/src
           target: ffmpeg
       - name: Build LLVM Cache
@@ -105,15 +117,16 @@ jobs:
             ${{ env.BUILD_ARGS }}
             REVISION=${{ needs.prepare.outputs.revision }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-llvm
-          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=registry,ref={0}:buildcache-llvm,mode=max', env.IMAGE) || '' }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-llvm,mode=max
           context: ${{ runner.temp }}/src
           target: llvm
 
-  # Compiles with ccache carried in the Actions cache, runs llvm-check.sh and the host ctest suite
-  # inside the upstream test stage, and publishes runtime on main when the tag does not yet exist.
+  # Compiles with ccache carried in GHCR, which every branch can read (unlike the Actions cache), and
+  # runs llvm-check.sh and the host ctest suite inside the upstream test stage. The runtime image
+  # depends on that stage, so only a build that passed its tests is pushed.
   build:
     if: needs.prepare.outputs.build-required == 'true'
-    name: Build, Test & Publish
+    name: Build & Test
     needs: [prepare, base]
     runs-on: ubuntu-latest
     permissions:
@@ -126,25 +139,23 @@ jobs:
       - name: Allow Memory Overcommit
         run: sudo sysctl -w vm.overcommit_memory=1
       - *fetch-source
-      - id: buildx
-        name: Set Up Docker Buildx
+      - name: Set Up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - *log-in
-      - name: Restore ccache
-        uses: actions/cache@v6
-        with:
-          key: radiance-ccache-${{ github.run_id }}
-          path: ${{ runner.temp }}/ccache
-          restore-keys: radiance-ccache-
-      - name: Inject BuildKit ccache
-        uses: reproducible-containers/buildkit-cache-dance@v3
-        with:
-          builder: ${{ steps.buildx.outputs.name }}
-          cache-map: '{"${{ runner.temp }}/ccache": {"target": "/ccache", "id": "radiance-ccache"}}'
-          scratch-dir: ${{ runner.temp }}/dance
+      # A missing cache only means a cold compile.
+      - continue-on-error: true
+        id: ccache
+        name: Restore ccache
+        run: |
+          docker buildx build - <<EOF
+          FROM ubuntu:24.04
+          RUN --mount=type=cache,id=radiance-ccache,target=/ccache \
+              --mount=type=bind,from=$IMAGE:ccache,target=/saved \
+              cp -a /saved/. /ccache/
+          EOF
       # The hosted runner is slower than hostbench_test_perf's reference machine, so that timing
       # test is excluded; chain_scalar_audit is opt-in via workflow_dispatch.
-      - name: Build, Test & Publish Image
+      - name: Build & Test Image
         uses: docker/build-push-action@v7
         with:
           build-args: |
@@ -160,7 +171,44 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.url=https://codeberg.org/maxexcloo/radiance
-          provenance: ${{ needs.prepare.outputs.publish-enabled == 'true' && 'mode=max' || 'false' }}
-          push: ${{ needs.prepare.outputs.publish-enabled == 'true' }}
-          sbom: ${{ needs.prepare.outputs.publish-enabled == 'true' }}
-          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          provenance: mode=max
+          push: true
+          sbom: true
+          tags: ${{ env.IMAGE }}:${{ needs.prepare.outputs.tested-tag }}
+      # Saved after a failed build too, so a fix does not recompile everything, but never over a cache
+      # that could not be restored. Replaces the previous copy, trimmed to the most recently used 5 GB.
+      - if: success() || !cancelled() && steps.ccache.outcome == 'success'
+        name: Save ccache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versions=users/$GITHUB_REPOSITORY_OWNER/packages/container/${IMAGE##*/}/versions
+          previous=$(gh api --paginate "$versions" --jq '.[] | select(.metadata.container.tags | index("ccache")) | "\(.id) \(.name)"')
+          docker buildx build --metadata-file "$RUNNER_TEMP/ccache.json" --provenance=false \
+            --output "type=image,name=$IMAGE:ccache,push=true,compression=zstd" - <<'EOF'
+          FROM ubuntu:24.04 AS ccache
+          RUN apt-get update && apt-get install -y --no-install-recommends ccache
+          RUN --mount=type=cache,id=radiance-ccache,target=/ccache \
+              CCACHE_DIR=/ccache CCACHE_MAXSIZE=5G ccache -c && cp -a /ccache /saved
+          FROM scratch
+          COPY --from=ccache /saved /
+          EOF
+          digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/ccache.json")
+          if [ -n "$previous" ] && [ "${previous#* }" != "$digest" ]; then
+            gh api --method DELETE "$versions/${previous% *}" || echo "::warning::Superseded ccache ${previous#* } was not deleted"
+          fi
+
+  publish:
+    if: ${{ !cancelled() && needs.prepare.outputs.publish-enabled == 'true' && (needs.build.result == 'success' || needs.prepare.outputs.build-required == 'false') }}
+    name: Publish
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    timeout-minutes: 5
+    steps:
+      - *log-in
+      - name: Publish Tested Image
+        env:
+          TESTED_TAG: ${{ needs.prepare.outputs.tested-tag }}
+        run: docker buildx imagetools create --tag "$IMAGE:$TAG" "$IMAGE:$TESTED_TAG"

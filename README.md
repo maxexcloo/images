@@ -47,7 +47,8 @@ Only `latest` moves. Pin deployed images by release or `sha-` tag.
 
 Radiance MX (`ghcr.io/maxexcloo/radiance-mx`) is not a recipe: the
 [Radiance MX workflow](.github/workflows/radiance-mx.yaml) builds it from a pinned
-Codeberg commit in split jobs, as one job cannot hold its compile.
+Codeberg commit in split jobs, as one job cannot hold its compile. Dispatch it on
+a branch to build and test a release; merging then publishes that tested image.
 
 The repository needs Write access under **Settings → Manage Actions Access** for
 each existing GHCR package. Publishing uses `GITHUB_TOKEN`.
