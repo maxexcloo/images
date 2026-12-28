@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24-trixie-slim AS node
+FROM node:26-trixie-slim AS node
 FROM python:3.15.3-slim-trixie AS base
 # Tasks compile and run C++, Go, Rust and TypeScript; Debian's nodejs is too old to run TypeScript directly.
 RUN apt-get update -o APT::Update::Error-Mode=any \
