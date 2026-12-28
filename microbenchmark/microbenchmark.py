@@ -28,7 +28,7 @@ def main():
     options.add_argument("--out", required=True, type=Path)
     options.add_argument("--concurrency", default=4, type=int)
     options.add_argument(
-        "--quick", action="store_true", help="one seed instead of five"
+        "--quick", action="store_true", help="run one seed instead of all"
     )
     options.add_argument(
         "--text-only", action="store_true", help="leave out image tasks"
