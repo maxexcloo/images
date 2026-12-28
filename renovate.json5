@@ -37,9 +37,13 @@
       versioning: "loose",
     },
     {
-      description: "Batch Reims commits weekly since each image build takes 16–27 minutes",
-      matchDatasources: ["git-refs"],
-      matchPackageNames: ["https://github.com/steelbrain/reims-vgpu"],
+      description: "Batch Reims commits and Selkies releases weekly in one PR since each image build takes 16–27 minutes",
+      groupName: "macOS image",
+      matchDatasources: ["docker", "git-refs"],
+      matchPackageNames: [
+        "ghcr.io/selkies-project/selkies/base",
+        "https://github.com/steelbrain/reims-vgpu",
+      ],
       // A whole-day window raises a new PR after each merge.
       schedule: ["* 0-5 * * 1"],
     },
