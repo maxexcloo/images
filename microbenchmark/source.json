@@ -1,5 +1,6 @@
 {
   "reference": "main",
   "repository": "Code000-211/microBenchmark",
-  "revision": "e021319687b38c1dc16697331cd4b4bf4681fca7"
+  "revision": "e021319687b38c1dc16697331cd4b4bf4681fca7",
+  "architectures": ["amd64"]
 }
