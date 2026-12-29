@@ -2,6 +2,6 @@
   "gitQuery": "keep-git-dir=true&submodules=false",
   "reference": "master",
   "repository": "steelbrain/reims-vgpu",
-  "revision": "eb3b684a18384e650d8f7949f1fd7c1a3c1dbb45",
+  "revision": "87091f7ff7a67aeb5f3eb596e40b39ca29197f57",
   "architectures": ["amd64"]
 }
