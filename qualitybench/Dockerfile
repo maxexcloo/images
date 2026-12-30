@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ghcr.io/astral-sh/uv:0.14 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 FROM python:3.15.3-slim-trixie AS base
 
 FROM base AS build
@@ -8,6 +8,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 WORKDIR /app
 COPY --from=upstream / /app/
+# Upstream ships no uv.lock, so the final sync has no reviewed lockfile for --locked to enforce.
 RUN uv sync --extra dev --no-editable \
     && .venv/bin/pytest -q \
     && uv sync --no-dev --no-editable
