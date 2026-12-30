@@ -8,9 +8,10 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 WORKDIR /app
 COPY --from=upstream / /app/
+# Upstream ships no uv.lock, so the final sync has no reviewed lockfile for --locked to enforce.
 RUN uv sync --extra dev --no-editable \
     && .venv/bin/pytest -q \
-    && uv sync --locked --no-dev --no-editable
+    && uv sync --no-dev --no-editable
 
 FROM base AS runtime
 ENV BETTERBENCH_HOME=/data \
