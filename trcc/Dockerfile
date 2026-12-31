@@ -21,9 +21,10 @@ RUN apt-get update -o APT::Update::Error-Mode=any \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=upstream / /app/
+# Upstream ships no uv.lock, so the final sync has no reviewed lockfile for --locked to enforce.
 RUN uv sync --extra dev --no-editable \
     && .venv/bin/pytest -q -o addopts= tests/test_led_segment.py tests/test_led_send.py tests/test_led_settings_commands.py tests/test_settings_schema_migration.py \
-    && uv sync --locked --no-dev --no-editable
+    && uv sync --no-dev --no-editable
 
 FROM base AS runtime
 ENV HOME=/data \
