@@ -24,5 +24,6 @@ RUN useradd --no-create-home --uid 1000 betterbench \
     && mkdir /data && chown betterbench:betterbench /data
 USER betterbench
 WORKDIR /data
+RUN betterbench --help
 ENTRYPOINT ["betterbench"]
 CMD ["--help"]

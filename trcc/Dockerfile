@@ -31,5 +31,6 @@ ENV HOME=/data \
     PATH=/app/.venv/bin:$PATH
 COPY --from=build /app/.venv /app/.venv
 WORKDIR /data
+RUN trcc --help
 ENTRYPOINT ["trcc"]
 CMD ["daemon"]
